@@ -9,6 +9,7 @@
 #include "pros/motor_group.hpp"
 #include "pros/motors.hpp"
 #include "pros/rotation.hpp"
+#include "pros/rtos.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -63,27 +64,27 @@ lemlib::OdomSensors sensors(
 // lateral PID controller
 lemlib::ControllerSettings
     lateral_controller(11, // prortional gain (kP) 11?
-                       0, // integral gain (kI) 0
-                       37.5, // derivative gain (kD) 37.5?
-                       0  , // anti windup
-                       0, // small error range, in inches
-                       0, // small error range timeout, in milliseconds
-                       0, // large error range, in inches
-                       0, // large error range timeout, in milliseconds
-                       0  // maximum acceleration (slew)
-    );
-
-// angular PID controller
-lemlib::ControllerSettings
-    angular_controller(4.5,  // Best kP 4.5, Max 5
-                       0,  // integral gain (kI)
-                       34, // derivative gain (kD) Best kD 34, could increase a bit.
+                       0,  // integral gain (kI) 0
+                       39, // derivative gain (kD) 37.5?
                        0,  // anti windup
                        0,  // small error range, in inches
                        0,  // small error range timeout, in milliseconds
                        0,  // large error range, in inches
                        0,  // large error range timeout, in milliseconds
                        0   // maximum acceleration (slew)
+    );
+
+// angular PID controller
+lemlib::ControllerSettings
+    angular_controller(4.5, // Best kP 4.5, Max 5
+                       0,   // integral gain (kI)
+                       36,  // derivative gain (kD) Best kD 34
+                       0,   // anti windup
+                       0,   // small error range, in inches
+                       0,   // small error range timeout, in milliseconds
+                       0,   // large error range, in inches
+                       0,   // large error range timeout, in milliseconds
+                       0    // maximum acceleration (slew)
     );
 
 // create the chassis
@@ -116,7 +117,7 @@ enum Auto { FourPin, Left, Skills, LQRight, RQLeft, Tune, None };
 
 enum TeamColor { Red, Blue };
 
-Auto SelectedAuto = Auto::Tune;
+Auto SelectedAuto = Auto::LQRight;
 
 void initialize() {
   pros::lcd::initialize();
@@ -125,26 +126,15 @@ void initialize() {
   chassis.calibrate();
   pros::Task ControllerScreenTask([&]() {
     pros::delay(1000); // wait for imu to calibrate
-    master.set_text(0, 0, "Robot Initializing");
-    pros::delay(100);
-    master.clear(); // clear controller screen
-    pros::delay(200);
 
-    pros::Task ControllerScreenTaks([]() {
-      while (true) {
-        master.print(0, 0, "Battery: %g %",
-                     (std::to_string(pros::battery::get_capacity())).c_str());
-        pros::delay(50);
-        master.print(1, 0, "Timer: %.0f",
-                     (std::to_string(pros::millis() / 1000.0) + "s").c_str());
-        pros::delay(50);
-
-        float Theta = chassis.getPose().theta;
-        master.print(2, 0, "%.1f %.1f %.1f", chassis.getPose().x,
-                     chassis.getPose().y, chassis.getPose().theta);
-        pros::delay(50);
-      }
-    });
+    while (true) {
+      // master.print(0, 0, "Battery: %.1f %", (std::to_string(pros::battery::get_capacity())).c_str());
+      // pros::delay(50);
+      // master.print(1, 0, "Timer: %.1f", (std::to_string(pros::millis() / 1000.0) + "s").c_str());
+      // pros::delay(50);
+      master.print(2, 0, "%.1f %.1f %.1f", chassis.getPose().x, chassis.getPose().y, chassis.getPose().theta);
+      pros::delay(50);
+    }
   });
 
   // Force the motors to brake so turning is sharp
@@ -153,6 +143,9 @@ void initialize() {
   lift.set_brake_mode(
       pros::E_MOTOR_BRAKE_HOLD); // Hold position when not moving
 }
+int last_y = 0;
+int last_x = 0;
+int getVelocity() { lemlib::Pose pose = chassis.getPose(); }
 
 void disabled() {}
 void competition_initialize() {}
@@ -161,7 +154,7 @@ void autonomous() {
     chassis.setPose(0, 0, 0);
     // Toggle
     toggle_motor.move_relative(-1400, 12000);
-    pros::delay(2000);
+    pros::delay(1000);
 
     // Scoring first pin.
     lift_motors.move_relative(-700, 12000);
@@ -173,31 +166,42 @@ void autonomous() {
     lift_motors.move_relative(600, 12000);
     pros::delay(500);
     clamp.extend();
-    pros::delay(1000);
+    pros::delay(500);
 
     // Getting the second pin
     chassis.moveToPoint(0, -15, 800);
     lift_motors.move_relative(100, 12000);
 
-    chassis.turnToPoint(-17.6, -33.4, 1000, {.forwards = false});
-    chassis.moveToPoint(-17.6, -33.4, 3500, {.forwards = false, .maxSpeed = 30});
-    chassis.waitUntilDone();
-  
-    clamp.retract();
+    chassis.turnToPoint(-17, -33.4, 800, {.forwards = false});
+    chassis.moveToPoint(-14, -30.1529, 800, {.forwards = false});
+    chassis.moveToPoint(-17, -33.4, 800, {.forwards = false, .maxSpeed = 40});
+    pros::Task FirstConeTask([&]() {
+      chassis.waitUntil(5);
+      clamp.retract();
+    });
+    // clamp.retract();
+
     pros::delay(500);
 
     lift.move_relative(-1400, 12000);
 
-    chassis.moveToPoint(-23.8, -40, 800, {.forwards = false});
-    chassis.turnToPoint(-23.8, -24, 800, {.forwards = false});
-    chassis.moveToPoint(-23.8, -24, 800, {.forwards = false});
+    chassis.moveToPoint(-22.5, -40, 800, {.forwards = false});
+    chassis.turnToPoint(-22.5, -24, 800, {.forwards = false});
+    chassis.moveToPoint(-22.5, -24, 800, {.forwards = false});
     chassis.waitUntilDone();
-    // chassis.turnToPoint(16, -15, 800, {.forwards = false});
-    // chassis.moveToPoint(16, -15, 800, {.forwards = false});
     lift_motors.move_relative(600, 12000);
     pros::delay(500);
     clamp.extend();
 
+    // Getting third pin
+    chassis.moveToPoint(-22.5, -40, 800);
+    chassis.turnToPoint(-42, -21, 1000, {.forwards = false});
+    chassis.moveToPoint(-42, -21, 3000, {.forwards = false, .maxSpeed = 30});
+    lift_motors.move_relative(800, 12000);
+    pros::Task SecondConeTask([&]() {
+      chassis.waitUntil(23.5);
+      clamp.retract();
+    });
 
   } else if (SelectedAuto == Auto::RQLeft) {
     chassis.setPose(0, 0, 0);
@@ -225,7 +229,7 @@ void autonomous() {
     chassis.moveToPoint(10, -27.7, 1000, {.forwards = false});
     chassis.moveToPoint(17.5, -33.5, 1000, {.forwards = false, .maxSpeed = 80});
     chassis.waitUntilDone();
-  
+
     clamp.retract();
     pros::delay(500);
 
@@ -304,7 +308,7 @@ void autonomous() {
     // pros::delay(500);
     // chassis.moveToPoint(53.71,26.15,1000);
   } else if (SelectedAuto == Auto::Tune) {
-    chassis.moveToPoint(0, 12, 1000);
+    chassis.moveToPoint(0, 12, 99999);
   }
 }
 
