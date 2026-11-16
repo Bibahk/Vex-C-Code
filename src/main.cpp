@@ -116,7 +116,7 @@ enum Auto { FourPin, Left, Skills, LQRight, RQLeft, Tune, None };
 
 enum TeamColor { Red, Blue };
 
-Auto SelectedAuto = Auto::Tune;
+Auto SelectedAuto = Auto::LQRight;
 
 void initialize() {
   pros::lcd::initialize();
@@ -341,7 +341,7 @@ void opcontrol() {
     int rightX = master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 
     // move the robot
-    chassis.arcade(leftY, rightX);
+    chassis.arcade(leftY, rightX, false, 0.82);
 
     if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
       toggle_motor.move(-127);
