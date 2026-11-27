@@ -17,6 +17,8 @@
 #include <stdlib.h>
 
 const double MAX_MOTOR_RPM = 600.0;
+// DSR_Sensor
+pros::Distance dsr_sensor(10);// chage to wtv distance sensor is plugged into
 
 // controller definition
 pros::Controller master(pros::E_CONTROLLER_MASTER);
@@ -119,6 +121,119 @@ enum TeamColor { Red, Blue };
 
 Auto SelectedAuto = Auto::LQRight;
 
+void delayedGrasp(void* time) {
+  int delay_ms = *((int*)time);
+  delete (int*)time;
+
+  pros::delay(delay_ms);
+  clamp.retract();
+}
+
+// distance sensor config struct
+struct DistanceSensorConfig {
+  pros::Distance& sensor;
+  double x_offset;      
+  double y_offset;       
+  double heading_offset; 
+};
+
+constexpr double MM_TO_INCHES = 1.0 / 25.4;
+
+#ifndef M_PI
+constexpr double M_PI = 3.14159265358979323846;
+#endif
+
+constexpr double DEG_TO_RAD = M_PI / 180.0; // aah freshman yr geometry
+
+enum class WallSide {
+  POSITIVE, // +X or +Y wall (e.g., x = +72 or y = +72)
+  NEGATIVE  // -X or -Y wall (e.g., x = -72 or y = -72)
+};
+
+double getDistanceToWallInches(
+    const DistanceSensorConfig& cfg,
+    double heading_deg,
+    double wall_normal_deg) {
+
+  int raw_mm = cfg.sensor.get_distance();
+
+  if (raw_mm <= 30 || raw_mm >= 9999) {
+    return -1.0;
+  }
+
+  double dist_in = static_cast<double>(raw_mm) * MM_TO_INCHES;
+
+  // 1. Angle of the sensor's beam relative to the wall normal
+  double beam_angle_deg = std::remainder(
+      (heading_deg + cfg.heading_offset) - wall_normal_deg, 360.0);
+
+  // apprently the sensor is only accurate within 35 degrees of the wall, so if it's outside that range, return -1.0
+  if (std::fabs(beam_angle_deg) > 35.0) {
+    return -1.0;
+  }
+
+  double beam_rad = beam_angle_deg * DEG_TO_RAD;
+
+  // angle of robotc relative to the wall normal
+  double robot_angle_rad =
+      std::remainder(heading_deg - wall_normal_deg, 360.0) * DEG_TO_RAD;
+
+  // y forward x is right
+  double sensor_forward_projection =
+      cfg.y_offset * std::cos(robot_angle_rad) +
+      cfg.x_offset * std::sin(robot_angle_rad);
+
+  // Total perpendicular distance from tracking center to wall
+  return (dist_in * std::cos(beam_rad)) + sensor_forward_projection;
+}
+
+// Resets X or Y on LemLib chassis from a known wall.
+// Example:
+// resetPoseFromWall(front_dsr, true, 72.0, 180.0, WallSide::POSITIVE);
+
+void resetPoseFromWall(
+    const DistanceSensorConfig& cfg,
+    bool reset_x,
+    double wall_pos_in,
+    double wall_normal_deg,
+    WallSide side) {
+
+  lemlib::Pose pose = chassis.getPose();
+
+  double wall_dist =
+      getDistanceToWallInches(cfg, pose.theta, wall_normal_deg);
+
+  if (wall_dist < 0.0) {
+    return;
+  }
+
+  double new_coord = (side == WallSide::POSITIVE)
+                         ? (wall_pos_in - wall_dist)
+                         : (wall_pos_in + wall_dist);
+
+  constexpr double MAX_CORRECTION = 6.0;
+
+  double current_coord = reset_x ? pose.x : pose.y;
+
+  if (std::fabs(new_coord - current_coord) > MAX_CORRECTION) {
+    return;
+  }
+
+  if (reset_x) {
+    chassis.setPose(new_coord, pose.y, pose.theta);
+  } else {
+    chassis.setPose(pose.x, new_coord, pose.theta);
+  }
+}
+
+// Fill acc offsets
+DistanceSensorConfig dsr_cfg{
+    dsr_sensor,
+    0.0, // x_offset
+    0.0, // y_offset
+    0.0  // heading_offset
+};
+
 void initialize() {
   pros::lcd::initialize();
   pros::lcd::set_text(1, "Hello PROS User!");
@@ -172,11 +287,7 @@ void autonomous() {
     chassis.turnToPoint(-17, -33.4, 800, {.forwards = false});
     chassis.moveToPoint(-14, -30.1529, 800, {.forwards = false});
     chassis.moveToPoint(-17, -33.4, 800, {.forwards = false, .maxSpeed = 40});
-    pros::Task FirstConeTask([&]() {
-      chassis.waitUntil(5);
-      clamp.retract();
-    });
-    // clamp.retract();
+    pros::Task (delayedGrasp, new int(500));
 
     pros::delay(500);
 
@@ -192,13 +303,11 @@ void autonomous() {
 
     // Getting third pin
     chassis.moveToPoint(-22.5, -40, 800);
-    chassis.turnToPoint(-42, -21, 1000, {.forwards = false});
-    chassis.moveToPoint(-42, -21, 3000, {.forwards = false, .maxSpeed = 30});
+    chassis.turnToPoint(-40.7, -21.3, 1000, {.forwards = false});//-42,-21
+    chassis.moveToPoint(-40.7, -21.3, 3000, {.forwards = false, .maxSpeed = 30});//-42,-21
+    clamp.extend();
     lift_motors.move_relative(800, 12000);
-    pros::Task SecondConeTask([&]() {
-      chassis.waitUntil(23.5);
-      clamp.retract();
-    });
+    pros::Task (delayedGrasp, new int(750));
 
   } else if (SelectedAuto == Auto::RQLeft) {
     chassis.setPose(0, 0, 0);

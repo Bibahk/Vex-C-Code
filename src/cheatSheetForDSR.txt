@@ -1,0 +1,42 @@
+DSR Cheat Sheet (LemLib Distance Reset)
+--------------------------------------------------
+
+1. Sensor Offsets (measure in inches from tracking center)
+
+x_offset (left / right):
+ + = right of tracking center
+  - = left of tracking center
+  0 = centered
+
+y_offset (front / back):
+  + = in front of tracking center
+  - = behind tracking center
+  0 = centered
+
+heading_offset (which way the sensor faces):
+  0.0   = front
+  90.0  = right
+  180.0 = back
+  -90.0 = left (or 270)
+
+
+2. Wall Calls for resetPoseFromWall(...)
+(btw inner walls are usually around +-70.5 to 72 in depending on the field)
+
+North Wall (+Y, top, y = 72):
+  resetPoseFromWall(cfg, false, 72.0, 0.0, WallSide::POSITIVE);
+
+East Wall (+X, right, x = 72):
+  resetPoseFromWall(cfg, true, 72.0, 90.0, WallSide::POSITIVE);
+
+South Wall (-Y, bottom, y = -72):
+  resetPoseFromWall(cfg, false, -72.0, 180.0, WallSide::NEGATIVE);
+
+West Wall (-X, left, x = -72):
+  resetPoseFromWall(cfg, true, -72.0, -90.0, WallSide::NEGATIVE);
+
+
+3. Things to Remember
+- needs to be within 35 deg of straight-on to the wall or it skips
+- ignores anything closer than 30mm (~1.2 in) or out of range (9999)
+- max correction is capped at 6 in so a random game piece/bot doesnt mess up odom
