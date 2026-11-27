@@ -143,9 +143,6 @@ void initialize() {
   lift.set_brake_mode(
       pros::E_MOTOR_BRAKE_HOLD); // Hold position when not moving
 }
-int last_y = 0;
-int last_x = 0;
-int getVelocity() { lemlib::Pose pose = chassis.getPose(); }
 
 void disabled() {}
 void competition_initialize() {}
@@ -353,19 +350,25 @@ void opcontrol() {
       toggle_motor.move(0);
     }
 
-    if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+    if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R1)) {
       lift_motors.move_voltage(-12000);
+    } else if (master.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R1)) {
+      lift_motors.move_voltage(0);
     }
     // L2 makes it go down (Safety checks commented out for tuning max height)
-    else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
+    else if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R2)) {
       lift_motors.move_voltage(12000);
-    } else {
+    } else if (master.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R2)) {
       lift_motors.move_voltage(0);
     }
 
     if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
       if (clamp.is_extended()) {
         clamp.retract();
+        pros::Task ShiftTask([&]() {
+          pros::delay(500);
+          lift_motors.move_relative(-100, 12000);
+        });
       } else {
         clamp.extend();
       }
