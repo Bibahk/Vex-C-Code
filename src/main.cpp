@@ -108,11 +108,6 @@ lemlib::ExpoDriveCurve
                 1.019 // expo curve gain
     );
 
-pros::MotorGroup lift_motors({15, -13}, pros::v5::MotorGears::blue);
-pros::Motor toggle_motor(6, pros::v5::MotorGears::green);
-pros::Distance clamp_detector(10);
-pros::adi::Pneumatics clamp('A', false);
-
 enum Auto { FourPin, Left, Skills, LQRight, RQLeft, Tune, None };
 
 enum TeamColor { Red, Blue };
