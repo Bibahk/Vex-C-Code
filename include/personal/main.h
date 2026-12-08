@@ -25,11 +25,10 @@ void opcontrol(void);
 extern pros::Motor small_left_motor;
 extern pros::Motor small_right_motor;
 extern pros::Motor intake;
-extern pros::MotorGroup lift;
+extern pros::MotorGroup lift_motors;
 extern pros::MotorGroup motors_left;
 extern pros::MotorGroup motors_right;
 extern pros::adi::Pneumatics clamp;
-extern pros::adi::Pneumatics rotate;
 
 void on_center_button();
 void display_task_fn(void* param);
