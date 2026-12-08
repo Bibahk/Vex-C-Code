@@ -23,8 +23,8 @@ pros::Controller master(pros::E_CONTROLLER_MASTER);
 
 // motor definitions
 
-pros::MotorGroup lift({15, -13}, pros::v5::MotorGears::blue);
-
+pros::MotorGroup lift({15, -13,-6}, pros::v5::MotorGears::blue);
+pros::Motor pto_motor(11, pros::v5::MotorGears::blue);// wtv port it is plugged into
 pros::MotorGroup motors_left({-3, -4, -5}, pros::v5::MotorGears::blue);
 pros::MotorGroup motors_right({18, 19, 20}, pros::v5::MotorGears::blue);
 // Limit switch plugged into ADI port 'a' (change letter if needed)
@@ -347,28 +347,31 @@ void autonomous() {
 
 void opcontrol() {
   while (true) {
-    int leftY = master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
+    int leftY = -master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
     int rightX = master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 
     // move the robot
     chassis.arcade(leftY, rightX, false, 0.82);
-
     if (master.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-      toggle_motor.move(-127);
+      pto_motor.move(-127);
     } else {
-      toggle_motor.move(0);
+      pto_motor.move(0);
     }
 
     if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R1)) {
       lift_motors.move_voltage(-12000);
+      //pto_motor.move_voltage(12000);
     } else if (master.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R1)) {
       lift_motors.move_voltage(0);
+      //pto_motor.move_voltage(0);
     }
-    // L2 makes it go down (Safety checks commented out for tuning max height)
+    // R2 makes it go down (Safety checks commented out for tuning max height)
     else if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R2)) {
       lift_motors.move_voltage(12000);
+      //pto_motor.move_voltage(-12000);
     } else if (master.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R2)) {
       lift_motors.move_voltage(0);
+      //pto_motor.move_voltage(0);
     }
 
     if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
@@ -383,4 +386,4 @@ void opcontrol() {
       }
     }
   }
-}
+} 
