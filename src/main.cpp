@@ -32,7 +32,7 @@ pros::MotorGroup motors_right({18, 19, 20}, pros::v5::MotorGears::blue);
 // piston defs
 
 // Encoders defs
-pros::Rotation horizontal_encoder(-11); // Horizontal rotation sensor on port 11
+pros::Rotation horizontal_encoder(-1); // Horizontal rotation sensor on port 11
 pros::Rotation vertical_encoder(-12);   // Vertical rotation sensor on port 12
 
 // Imu sensor definition
