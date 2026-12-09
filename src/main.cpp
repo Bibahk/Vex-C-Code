@@ -2,7 +2,7 @@
 #include "lemlib/api.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
 #include "pros/adi.hpp"
-//#include "pros/distance.hpp"
+// #include "pros/distance.hpp"
 #include "pros/llemu.hpp"
 #include "pros/misc.h"
 #include "pros/motor_group.hpp"
@@ -10,8 +10,8 @@
 #include "pros/motors.hpp"
 #include "pros/rotation.hpp"
 #include "pros/rtos.hpp"
-//#include "dsr.hpp"
-//#include <algorithm>
+// #include "dsr.hpp"
+// #include <algorithm>
 #include <cmath>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -24,8 +24,9 @@ pros::Controller master(pros::E_CONTROLLER_MASTER);
 
 // motor definitions
 
-pros::MotorGroup lift_motors({15, -13,-6}, pros::v5::MotorGears::blue);
-pros::Motor shared_motor(10, pros::v5::MotorGears::blue);// wtv port it is plugged into
+pros::MotorGroup lift_motors({15, -13, -6}, pros::v5::MotorGears::blue);
+pros::Motor
+    shared_motor(10, pros::v5::MotorGears::blue); // wtv port it is plugged into
 pros::MotorGroup motors_left({-3, -4, -5}, pros::v5::MotorGears::blue);
 pros::MotorGroup motors_right({18, 19, 20}, pros::v5::MotorGears::blue);
 // Limit switch plugged into ADI port 'a' (change letter if needed)
@@ -35,7 +36,7 @@ pros::adi::Pneumatics clamp('A', false);
 
 // Encoders defs
 pros::Rotation horizontal_encoder(-1); // Horizontal rotation sensor on port 11
-pros::Rotation vertical_encoder(-12);   // Vertical rotation sensor on port 12
+pros::Rotation vertical_encoder(-12);  // Vertical rotation sensor on port 12
 
 // Imu sensor definition
 pros::Imu imu(7); // IMU on port 7
@@ -55,7 +56,8 @@ lemlib::TrackingWheel horizontal_tracking_wheel(&horizontal_encoder, 1.95, -3);
 lemlib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, 1.95, 0);
 
 lemlib::OdomSensors sensors(
-    nullptr, // &vertical_tracking_wheel, // vertical tracking wheel 1, set to null
+    nullptr, // &vertical_tracking_wheel, // vertical tracking wheel 1, set to
+             // null
     nullptr, // vertical tracking wheel 2, set to nullptr as we are using IMEs
     &horizontal_tracking_wheel, // horizontal tracking wheel 1
     nullptr, // horizontal tracking wheel 2, set to nullptr as we don't have a
@@ -116,9 +118,11 @@ enum TeamColor { Red, Blue };
 
 Auto SelectedAuto = Auto::LQRight;
 
-void delayedGrasp(void* time) {
-  int delay_ms = *((int*)time);
-  delete (int*)time;
+bool isAtBottom = false;
+
+void delayedGrasp(void *time) {
+  int delay_ms = *((int *)time);
+  delete (int *)time;
 
   pros::delay(delay_ms);
   clamp.retract();
@@ -136,15 +140,18 @@ void initialize() {
   pros::lcd::set_text(1, "Hello PROS User!");
 
   chassis.calibrate();
+
   pros::Task ControllerScreenTask([&]() {
     pros::delay(1000); // wait for imu to calibrate
 
     while (true) {
-      // master.print(0, 0, "Battery: %.1f %", (std::to_string(pros::battery::get_capacity())).c_str());
+      // master.print(0, 0, "Battery: %.1f %",
+      // (std::to_string(pros::battery::get_capacity())).c_str());
       // pros::delay(50);
-      // master.print(1, 0, "Timer: %.1f", (std::to_string(pros::millis() / 1000.0) + "s").c_str());
-      // pros::delay(50);
-      master.print(2, 0, "%.1f %.1f %.1f", chassis.getPose().x, chassis.getPose().y, chassis.getPose().theta);
+      // master.print(1, 0, "Timer: %.1f", (std::to_string(pros::millis() /
+      // 1000.0) + "s").c_str()); pros::delay(50);
+      master.print(2, 0, "%.1f %.1f %.1f", chassis.getPose().x,
+                   chassis.getPose().y, chassis.getPose().theta);
       pros::delay(50);
     }
   });
@@ -152,8 +159,10 @@ void initialize() {
   // Force the motors to brake so turning is sharp
   motors_left.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
   motors_right.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
-  lift_motors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD); // Hold position when not moving
-  shared_motor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST); // Hold position when not moving
+  lift_motors.set_brake_mode_all(
+      pros::E_MOTOR_BRAKE_HOLD); // Hold position when not moving
+  shared_motor.set_brake_mode(
+      pros::E_MOTOR_BRAKE_COAST); // Hold position when not moving
 }
 
 void disabled() {}
@@ -184,7 +193,7 @@ void autonomous() {
     chassis.turnToPoint(-17, -33.4, 800, {.forwards = false});
     chassis.moveToPoint(-14, -30.1529, 800, {.forwards = false});
     chassis.moveToPoint(-17, -33.4, 800, {.forwards = false, .maxSpeed = 40});
-    pros::Task (delayedGrasp, new int(500));
+    pros::Task(delayedGrasp, new int(500));
 
     pros::delay(500);
 
@@ -200,11 +209,12 @@ void autonomous() {
 
     // Getting third pin
     chassis.moveToPoint(-22.5, -40, 800);
-    chassis.turnToPoint(-40.7, -21.3, 1000, {.forwards = false});//-42,-21
-    chassis.moveToPoint(-40.7, -21.3, 3000, {.forwards = false, .maxSpeed = 30});//-42,-21
+    chassis.turnToPoint(-40.7, -21.3, 1000, {.forwards = false}); //-42,-21
+    chassis.moveToPoint(-40.7, -21.3, 3000,
+                        {.forwards = false, .maxSpeed = 30}); //-42,-21
     clamp.extend();
     lift_motors.move_relative(800, 12000);
-    pros::Task (delayedGrasp, new int(750));
+    pros::Task(delayedGrasp, new int(750));
 
   } else if (SelectedAuto == Auto::RQLeft) {
     chassis.setPose(0, 0, 0);
@@ -355,32 +365,40 @@ void opcontrol() {
       shared_motor.move(0);
     }
 
+    if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
+      if (clamp.is_extended()) {
+        clamp.retract();
+        pros::Task ShiftTask([&]() {
+          pros::delay(500);
+          lift_motors.move_relative(-200, 12000);
+          lift_motors.move_relative(-200, 12000);
+          pros::delay(150);
+          if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+            lift_motors.move_voltage(-12000);
+            shared_motor.move_voltage(-12000);
+          }
+        });
+      } else {
+        clamp.extend();
+      }
+    }
+
+    if (lift_motors.get_position() < 0) {
+      isAtBottom = true;
+    } else {
+      isAtBottom = false;
+    }
+
     if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R1)) {
       lift_motors.move_voltage(-12000);
       shared_motor.move_voltage(-12000);
     } else if (master.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R1)) {
       lift_motors.move_voltage(0);
       shared_motor.move_voltage(0);
-    }
-    // R2 makes it go down (Safety checks commented out for tuning max height)
-    else if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R2)) {
+    } else if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R2)) {
       lift_motors.move_voltage(12000);
-      //shared_motor.move_voltage(-12000);
     } else if (master.get_digital_new_release(pros::E_CONTROLLER_DIGITAL_R2)) {
       lift_motors.move_voltage(0);
-      //shared_motor.move_voltage(0);
-    }
-
-    if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
-      if (clamp.is_extended()) {
-        clamp.retract();
-        pros::Task ShiftTask([&]() {
-          pros::delay(500);
-          lift_motors.move_relative(-100, 12000);
-        });
-      } else {
-        clamp.extend();
-      }
     }
   }
-} 
+}
