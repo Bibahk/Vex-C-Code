@@ -15,6 +15,7 @@
 #include <cmath>
 #include <stdbool.h>
 #include <stdlib.h>
+#include "personal/GraphScreen.hpp"
 const double MAX_MOTOR_RPM = 600.0;
 // DSR_Sensor
 // pros::Distance dsr_sensor(10);// chage to wtv distance sensor is plugged into
@@ -135,34 +136,60 @@ void delayedGrasp(void *time) {
 //     0.0
 // };
 
-void initialize() {
-  pros::lcd::initialize();
-  pros::lcd::set_text(1, "Hello PROS User!");
 
-  chassis.calibrate();
+ void initialize() {
 
-  pros::Task ControllerScreenTask([&]() {
-    pros::delay(1000); // wait for imu to calibrate
+    
+    pros::delay(5000);
 
-    while (true) {
-      // master.print(0, 0, "Battery: %.1f %",
-      // (std::to_string(pros::battery::get_capacity())).c_str());
-      // pros::delay(50);
-      // master.print(1, 0, "Timer: %.1f", (std::to_string(pros::millis() /
-      // 1000.0) + "s").c_str()); pros::delay(50);
-      master.print(2, 0, "%.1f %.1f %.1f", chassis.getPose().x,
-                   chassis.getPose().y, chassis.getPose().theta);
-      pros::delay(50);
+    lv_obj_t * fallbackScr = lv_obj_create(nullptr);
+    lv_screen_load(fallbackScr);
+
+    ShowGraphScreen = true;
+    CreateGraphScreen(fallbackScr);
+    lastShowGraphScreen = ShowGraphScreen;
+
+    if (ShowGraphScreen && GraphScreen) {
+        lv_screen_load(GraphScreen);
     }
-  });
 
-  // Force the motors to brake so turning is sharp
-  motors_left.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
-  motors_right.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
-  lift_motors.set_brake_mode_all(
-      pros::E_MOTOR_BRAKE_HOLD); // Hold position when not moving
-  shared_motor.set_brake_mode(
-      pros::E_MOTOR_BRAKE_COAST); // Hold position when not moving
+    pros::Task GraphTask([&]() {
+        while (true) {
+            SyncGraphScreenToggle();
+            int liveSample = (int)shared_motor.get_temperature();
+            PushGraphValue(liveSample);
+            pros::delay(GRAPH_TICK_MS);
+        }
+    });
+
+    chassis.calibrate();
+
+    pros::Task ControllerScreenTask([&]() {
+        pros::delay(1000);
+
+        while (true) {
+            master.print(
+                2,
+                0,
+                "%.1f %.1f %.1f",
+                chassis.getPose().x,
+                chassis.getPose().y,
+                chassis.getPose().theta
+            );
+            pros::delay(50);
+        }
+    });
+
+    motors_left.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
+    motors_right.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
+
+    lift_motors.set_brake_mode_all(
+        pros::E_MOTOR_BRAKE_HOLD
+    );
+
+    shared_motor.set_brake_mode(
+        pros::E_MOTOR_BRAKE_COAST
+    );
 }
 
 void disabled() {}
