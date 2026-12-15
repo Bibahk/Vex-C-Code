@@ -15,7 +15,7 @@
 #include <cmath>
 #include <stdbool.h>
 #include <stdlib.h>
-#include "personal/GraphScreen.hpp"
+#include "personal/autonSelector.hpp" 
 const double MAX_MOTOR_RPM = 600.0;
 // DSR_Sensor
 // pros::Distance dsr_sensor(10);// chage to wtv distance sensor is plugged into
@@ -137,28 +137,12 @@ void delayedGrasp(void *time) {
 // };
 
 
- void initialize() {
+void initialize() {
     pros::delay(5000);
 
-    lv_obj_t * fallbackScr = lv_obj_create(nullptr);
-    lv_screen_load(fallbackScr);
-
-    ShowGraphScreen = true;
-    CreateGraphScreen(fallbackScr);
-    lastShowGraphScreen = ShowGraphScreen;
-
-    if (ShowGraphScreen && GraphScreen) {
-        lv_screen_load(GraphScreen);
-    }
-
-    pros::Task GraphTask([&]() {
-        while (true) {
-            SyncGraphScreenToggle();
-            int liveSample = (int)shared_motor.get_temperature();
-            PushGraphValue(liveSample);
-            pros::delay(GRAPH_TICK_MS);
-        }
-    });
+    CreateHomeAndAutonScreens();
+    OpenUiPage(ActiveUiPage::Splash);
+    StartSplashToHomeTimer(2200);
 
     chassis.calibrate();
 
