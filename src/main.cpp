@@ -138,8 +138,6 @@ void delayedGrasp(void *time) {
 
 
  void initialize() {
-
-    
     pros::delay(5000);
 
     lv_obj_t * fallbackScr = lv_obj_create(nullptr);
