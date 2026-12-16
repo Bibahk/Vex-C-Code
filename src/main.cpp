@@ -2,7 +2,7 @@
 #include "lemlib/api.hpp"
 #include "lemlib/chassis/trackingWheel.hpp"
 #include "pros/adi.hpp"
-// #include "pros/distance.hpp"
+#include "pros/distance.hpp"
 #include "pros/llemu.hpp"
 #include "pros/misc.h"
 #include "pros/motor_group.hpp"
@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include "personal/autonSelector.hpp" 
 const double MAX_MOTOR_RPM = 600.0;
+// auto claw distance sensor 
+pros::Distance claw_sensor(12);
 // DSR_Sensor
 // pros::Distance dsr_sensor(10);// chage to wtv distance sensor is plugged into
 
@@ -136,27 +138,23 @@ void delayedGrasp(void *time) {
 //     0.0
 // };
 
-
+void autoClawTask(void*);
 void initialize() {
     pros::delay(5000);
-
     CreateHomeAndAutonScreens();
     OpenUiPage(ActiveUiPage::Splash);
     StartSplashToHomeTimer(2200);
-
     chassis.calibrate();
+
+    // Start the background auto-claw task
+    pros::Task AutoClaw(autoClawTask);
 
     pros::Task ControllerScreenTask([&]() {
         pros::delay(1000);
-
         while (true) {
             master.print(
-                2,
-                0,
-                "%.1f %.1f %.1f",
-                chassis.getPose().x,
-                chassis.getPose().y,
-                chassis.getPose().theta
+                2, 0, "%.1f %.1f %.1f", chassis.getPose().x,
+                chassis.getPose().y, chassis.getPose().theta
             );
             pros::delay(50);
         }
@@ -164,14 +162,8 @@ void initialize() {
 
     motors_left.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
     motors_right.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
-
-    lift_motors.set_brake_mode_all(
-        pros::E_MOTOR_BRAKE_HOLD
-    );
-
-    shared_motor.set_brake_mode(
-        pros::E_MOTOR_BRAKE_COAST
-    );
+    lift_motors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    shared_motor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 }
 
 void disabled() {}
@@ -360,6 +352,48 @@ void autonomous() {
 // // Getting next cup/pin
 
 // chassis.moveToPoint(-29, -37.4, 1000, {.forwards = true});
+
+// Auto-claw tuning
+constexpr int CLAW_TRIGGER_MM = 65;      // Distance in mm where the claw auto-closes
+constexpr int CLAW_COOLDOWN_MS = 1000;   // Delay after manual open before auto-close triggers
+
+bool auto_claw_enabled = true;
+uint32_t claw_last_opened_ms = 0;
+
+// Shared function to close the claw make lift go up sligtly after
+void closeClawAndShift() {
+    clamp.retract();
+    pros::Task ShiftTask([&]() {
+        pros::delay(500);
+        lift_motors.move_relative(-200, 12000);
+        pros::delay(150);
+        if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+            lift_motors.move_voltage(-12000);
+            shared_motor.move_voltage(-12000);
+        }
+    });
+}
+
+void autoClawTask(void*) {
+    while (true) {
+        // Only run auto-claw during driver control (not autonomous or disabled)
+        if (!pros::competition::is_autonomous() && !pros::competition::is_disabled()) {
+            int dist = claw_sensor.get_distance();
+            int confidence = claw_sensor.get_confidence(); // Filters out false/weak readings
+            bool cooling_down = (pros::millis() - claw_last_opened_ms) < CLAW_COOLDOWN_MS;
+
+            // clamp.is_extended() == true means claw is open
+            if (auto_claw_enabled && clamp.is_extended() && !cooling_down) {
+                // Ensure reading is valid (>0), within trigger range, and confident (>10)
+                if (dist > 0 && dist <= CLAW_TRIGGER_MM && confidence > 10) {
+                    closeClawAndShift();
+                }
+            }
+        }
+        pros::delay(20);
+    }
+}
+
 
 void opcontrol() {
   while (true) {
